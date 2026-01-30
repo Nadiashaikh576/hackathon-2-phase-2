@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: Todo API
+  description: RESTful API for managing todo items with user isolation
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Development server
+paths:
+  /users/{user_id}/todos:
+    get:
+      summary: Get all todos for a specific user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: ID of the user whose todos to retrieve
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successfully retrieved user's todos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Todo'
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '403':
+          description: Forbidden - User trying to access another user's todos
+      security:
+        - bearerAuth: []
+    post:
+      summary: Create a new todo for a specific user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: ID of the user to create the todo for
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTodoRequest'
+      responses:
+        '201':
+          description: Todo successfully created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '400':
+          description: Bad request - Invalid input data
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '403':
+          description: Forbidden - User trying to create todo for another user
+      security:
+        - bearerAuth: []
+  /users/{user_id}/todos/{id}:
+    get:
+      summary: Get a specific todo by ID for a specific user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: ID of the user
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          description: ID of the todo to retrieve
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successfully retrieved the todo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '403':
+          description: Forbidden - User trying to access another user's todo
+        '404':
+          description: Todo not found
+      security:
+        - bearerAuth: []
+    put:
+      summary: Update a specific todo by ID for a specific user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: ID of the user
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          description: ID of the todo to update
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTodoRequest'
+      responses:
+        '200':
+          description: Todo successfully updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '400':
+          description: Bad request - Invalid input data
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '403':
+          description: Forbidden - User trying to update another user's todo
+        '404':
+          description: Todo not found
+      security:
+        - bearerAuth: []
+    delete:
+      summary: Delete a specific todo by ID for a specific user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: ID of the user
+          schema:
+            type: integer
+        - name: id
+          in: path
+          required: true
+          description: ID of the todo to delete
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Todo successfully deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Todo deleted successfully"
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '403':
+          description: Forbidden - User trying to delete another user's todo
+        '404':
+          description: Todo not found
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Todo:
+      type: object
+      required:
+        - id
+        - user_id
+        - title
+        - completed
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          description: Unique identifier for the todo
+          example: 1
+        user_id:
+          type: integer
+          description: ID of the user who owns this todo
+          example: 123
+        title:
+          type: string
+          description: Title of the todo
+          example: "Buy groceries"
+          maxLength: 200
+        description:
+          type: string
+          description: Optional description of the todo
+          example: "Milk, eggs, bread"
+          maxLength: 1000
+        completed:
+          type: boolean
+          description: Whether the todo is completed
+          example: false
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when the todo was created
+          example: "2023-01-01T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when the todo was last updated
+          example: "2023-01-01T12:00:00Z"
+    CreateTodoRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Title of the todo
+          example: "Buy groceries"
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          description: Optional description of the todo
+          example: "Milk, eggs, bread"
+          maxLength: 1000
+        completed:
+          type: boolean
+          description: Whether the todo is initially completed
+          default: false
+    UpdateTodoRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Updated title of the todo
+          example: "Buy groceries"
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          description: Updated description of the todo
+          example: "Milk, eggs, bread, fruits"
+          maxLength: 1000
+        completed:
+          type: boolean
+          description: Updated completion status
+          example: true
