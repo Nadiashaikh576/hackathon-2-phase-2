@@ -11,7 +11,7 @@ export default function TodosPage() {
 
   // Redirect to signin if not authenticated
   if (!loading && !user) {
-    router.push('/signin');
+    router.replace('/signin'); // Use replace instead of push to avoid back button issues
     return null;
   }
 

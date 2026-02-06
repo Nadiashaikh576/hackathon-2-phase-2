@@ -26,10 +26,17 @@ def read_root():
     logger.info("Root endpoint accessed")
     return {"message": f"Welcome to the {APP_NAME}"}
 
+
+@app.get("/health")
+def health_check():
+    """Health check endpoint to verify the API is running"""
+    logger.info("Health check endpoint accessed")
+    return {"status": "healthy", "message": "API is running"}
+
 # Include API routes
 from .api import auth, todos
 app.include_router(auth.router, prefix="/auth", tags=["auth"])
-app.include_router(todos.router, prefix="/users", tags=["todos"])
+app.include_router(todos.router, tags=["todos"])  # No prefix needed since todos API defines its own routes
 
 # Create database tables on startup
 from .database import create_db_and_tables

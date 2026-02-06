@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../providers/AuthProvider';
-import apiClient from '../../lib/api';
+import apiClient from '../../services/api';
 
 export default function SigninForm() {
   const [formData, setFormData] = useState({
@@ -29,20 +29,21 @@ export default function SigninForm() {
     setError('');
 
     try {
-      const response = await apiClient.post('/auth/login', {
-        email: formData.email,
-        password: formData.password
-      });
-      
-      if (response.data.success) {
-        // Log the user in
-        login(response.data.user, response.data.token);
+      const response = await apiService.login(formData.email, formData.password);
+
+      // The login method in apiClient already stores the token and user data
+      // Now we just need to update the auth context
+      const userData = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('userData')) : null;
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+
+      if (userData && token) {
+        login(userData, token);
         router.push('/todos'); // Redirect to todos page after successful login
       } else {
-        setError(response.data.message || 'Login failed');
+        setError('Login failed - could not retrieve user data');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'An error occurred during login');
+      setError(err.message || 'An error occurred during login');
     } finally {
       setLoading(false);
     }

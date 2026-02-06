@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../providers/AuthProvider';
-import apiClient from '../../../services/api';
+import apiService from '../../../services/api';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import Link from 'next/link';
@@ -32,11 +32,11 @@ export default function SigninPage() {
     setError('');
 
     try {
-      const response = await apiClient.login(formData.email, formData.password);
+      const response = await apiService.login(formData.email, formData.password);
 
       // The API client handles storing the token and user data
       // Now we need to trigger a refresh of the auth context
-      window.location.href = '/todos'; // Simple redirect to force refresh
+      router.push('/todos'); // Use Next.js router instead of window.location
     } catch (err) {
       setError(err.message || 'An error occurred during login');
     } finally {

@@ -8,21 +8,16 @@ from ..models.user import UserCreate, UserRead
 from ..services.auth_service import create_user, authenticate_user
 from ..middleware.auth_middleware import create_access_token
 from ..utils.logging_config import get_logger
-from ..utils.exceptions import AuthException, ValidationException, TodoAppException
+from ..utils.exceptions import AuthException, TodoAppException
 from ..security import limiter, validate_password_strength, sanitize_input
 from pydantic import BaseModel
-from fastapi import Request
 from ..models.user import LoginRequest
-
-class LoginSchema(BaseModel):
-    email: str
-    password: str
 
 router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.post("/register", response_model=Dict[str, UserRead])
+@router.post("/register")
 @limiter.limit("5/minute")  # Limit registration attempts
 async def register(request: Request, user_data: UserCreate, db: Session = Depends(get_db)):
     """Register a new user"""
@@ -37,7 +32,19 @@ async def register(request: Request, user_data: UserCreate, db: Session = Depend
         is_valid, error_msg = validate_password_strength(user_data.password)
         if not is_valid:
             logger.warning(f"Password validation failed for email: {user_data.email}")
-            raise ValidationException(detail=error_msg)
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=error_msg
+            )
+
+        # Additional validation: Ensure password is not too long for bcrypt (72 bytes limit)
+        password_bytes = user_data.password.encode('utf-8')
+        if len(password_bytes) > 70:  # Leave a small buffer
+            logger.warning(f"Password too long for bcrypt for email: {user_data.email}")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Password exceeds maximum length (70 characters)"
+            )
 
         created_user = create_user(db, user_data)
         logger.info(f"Successfully registered user with ID: {created_user.id}")
@@ -47,7 +54,7 @@ async def register(request: Request, user_data: UserCreate, db: Session = Depend
         access_token = create_access_token(data=access_token_data)
 
         # Convert user to response format
-        user_response = UserRead.from_orm(created_user) if hasattr(UserRead, 'from_orm') else UserRead(
+        user_response = UserRead.model_validate(created_user) if hasattr(UserRead, 'model_validate') else UserRead(
             id=created_user.id,
             email=created_user.email,
             name=created_user.name,
@@ -55,32 +62,30 @@ async def register(request: Request, user_data: UserCreate, db: Session = Depend
             updated_at=created_user.updated_at
         )
 
-        return {"success": True, "user": user_response, "token": access_token}
+        return {"access_token": access_token, "token_type": "bearer", "user": user_response}
     except IntegrityError:
         logger.warning(f"Attempt to register duplicate email: {user_data.email}")
-        raise AuthException(
-            detail="Email already registered",
-            status_code=status.HTTP_409_CONFLICT
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered"
         )
-    except ValidationException as ve:
-        logger.warning(f"Validation error during registration: {ve.detail}")
-        raise ve
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error during registration: {str(e)}")
-        raise TodoAppException(
-            detail="Registration failed",
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Registration failed"
         )
 
 
 @router.post("/login")
 @limiter.limit("10/minute")  # Limit login attempts
-async def login(request: Request,  data: LoginRequest, email: str,
-    password: str, db: Session = Depends(get_db)):
+async def login(request: Request, login_data: LoginRequest, db: Session = Depends(get_db)):
     """Login a user and return JWT token"""
     try:
-        email = sanitize_input(data.email)
-        password = sanitize_input(data.password)
+        email = sanitize_input(login_data.email)
+        password = sanitize_input(login_data.password)
         logger.info(f"Login attempt for email: {email}")
 
         user = authenticate_user(db, email, password)
@@ -88,9 +93,9 @@ async def login(request: Request,  data: LoginRequest, email: str,
             logger.warning(f"Failed login attempt for email: {email}")
             import asyncio
             await asyncio.sleep(0.5)
-            raise AuthException(
-                detail="Incorrect email or password",
+            raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect email or password",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -98,7 +103,7 @@ async def login(request: Request,  data: LoginRequest, email: str,
         access_token_data = {"sub": str(user.id), "email": user.email}
         access_token = create_access_token(data=access_token_data)
 
-        user_response = UserRead.from_orm(user) if hasattr(UserRead, 'from_orm') else UserRead(
+        user_response = UserRead.model_validate(user) if hasattr(UserRead, 'model_validate') else UserRead(
             id=user.id,
             email=user.email,
             name=user.name,
@@ -106,17 +111,16 @@ async def login(request: Request,  data: LoginRequest, email: str,
             updated_at=user.updated_at
         )
 
-        return {"success": True, "user": user_response, "token": access_token}
+        return {"access_token": access_token, "token_type": "bearer", "user": user_response}
 
-    except AuthException:
+    except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Unexpected error during login: {str(e)}")
-        raise TodoAppException(
-            detail="Login failed",
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Login failed"
         )
-
 
 
 @router.post("/logout")

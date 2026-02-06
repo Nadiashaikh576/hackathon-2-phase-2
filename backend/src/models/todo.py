@@ -1,5 +1,8 @@
-# backend/src/models/todo.py
 from sqlmodel import SQLModel, Field, Relationship
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .user import User
 from typing import Optional
 from datetime import datetime
 import uuid
@@ -16,8 +19,8 @@ class TodoBase(SQLModel):
 class Todo(TodoBase, table=True):
     id: str = Field(default_factory=generate_uuid, primary_key=True)
     user_id: str = Field(foreign_key="user.id", index=True)
-    title: str = Field(sa_column_kwargs={"nullable": False, "max_length": 200})
-    description: Optional[str] = Field(default=None, max_length=1000)
+    title: str = Field(max_length=200)
+    description: Optional[str] = Field(max_length=1000, default=None)
     completed: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

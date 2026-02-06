@@ -13,13 +13,15 @@ export const TaskList = ({ userId }) => {
 
   useEffect(() => {
     fetchTasks();
-  }, []);
+  }, [userId]);
 
   const fetchTasks = async () => {
     try {
       setLoading(true);
-      const tasksData = await apiService.getTasks(userId);
-      setTasks(tasksData);
+      const allTasks = await apiService.getTodos(userId);
+      // Filter tasks for the current user
+      const userTasks = allTasks.filter(task => task.user_id === userId);
+      setTasks(userTasks);
     } catch (err) {
       setError(err.message || 'Failed to fetch tasks');
     } finally {
@@ -76,15 +78,16 @@ export const TaskForm = ({ userId, onTaskCreated }) => {
       const taskData = {
         title: title.trim(),
         description: description.trim(),
-        due_date: dueDate || undefined
+        due_date: dueDate || undefined,
+        user_id: userId  // Include user_id in the request
       };
-      
-      await apiService.createTask(userId, taskData);
+
+      await apiService.createTodo(taskData);
       setTitle('');
       setDescription('');
       setDueDate('');
       setError('');
-      
+
       if (onTaskCreated) {
         onTaskCreated();
       }
@@ -160,10 +163,11 @@ const TaskActions = ({ task, onUpdate }) => {
       const updateData = {
         title: editTitle,
         description: editDescription,
-        due_date: editDueDate || undefined
+        due_date: editDueDate || undefined,
+        completed: task.completed  // Preserve the completed status
       };
-      
-      await apiService.updateTask(task.user_id, task.id, updateData);
+
+      await apiService.updateTodo(task.id, updateData);
       setIsEditing(false);
       if (onUpdate) onUpdate();
     } catch (err) {
@@ -174,10 +178,13 @@ const TaskActions = ({ task, onUpdate }) => {
   const handleToggleComplete = async () => {
     try {
       const updateData = {
-        completed: !task.completed
+        title: task.title,
+        description: task.description,
+        due_date: task.due_date,
+        completed: !task.completed  // Toggle the completed status
       };
-      
-      await apiService.updateTask(task.user_id, task.id, updateData);
+
+      await apiService.updateTodo(task.id, updateData);
       if (onUpdate) onUpdate();
     } catch (err) {
       alert(err.message || 'Failed to update task');
@@ -187,7 +194,7 @@ const TaskActions = ({ task, onUpdate }) => {
   const handleDelete = async () => {
     if (window.confirm('Are you sure you want to delete this task?')) {
       try {
-        await apiService.deleteTask(task.user_id, task.id);
+        await apiService.deleteTodo(task.id);
         if (onUpdate) onUpdate();
       } catch (err) {
         alert(err.message || 'Failed to delete task');

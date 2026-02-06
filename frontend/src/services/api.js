@@ -1,5 +1,5 @@
 // frontend/src/services/api.js
-import { getAuthHeaders, makeAuthenticatedRequest, getToken } from '../lib/auth';
+import { getAuthHeaders, getToken } from '../lib/auth';
 
 // Base API service to handle authenticated requests
 class ApiService {
@@ -10,8 +10,7 @@ class ApiService {
   // Generic method to make authenticated requests
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
-    const token = getToken();
-    
+
     const headers = {
       ...getAuthHeaders(),
       ...options.headers
@@ -24,7 +23,7 @@ class ApiService {
 
     try {
       const response = await fetch(url, config);
-      
+
       // Handle 401 Unauthorized responses
       if (response.status === 401) {
         // Remove the invalid token
@@ -33,9 +32,15 @@ class ApiService {
         }
         throw new Error('Unauthorized: Invalid or expired token');
       }
-      
+
       return response;
     } catch (error) {
+      // Handle network errors that cause "Failed to fetch"
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error(`Network error when requesting ${url}:`, error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+
       console.error(`API request error for ${url}:`, error);
       throw error;
     }
@@ -43,53 +48,69 @@ class ApiService {
 
   // Authentication methods
   async login(email, password) {
-    const response = await fetch(`${this.baseURL}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password }),
-    });
+    try {
+      const response = await fetch(`${this.baseURL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || 'Login failed');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Login failed');
+      }
+
+      const data = await response.json();
+
+      // Store token and user data
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('authToken', data.access_token || data.token);
+        localStorage.setItem('userData', JSON.stringify(data.user || { email }));
+      }
+
+      return data;
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error('Network error during login:', error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+      throw error;
     }
-
-    const data = await response.json();
-
-    // Store token and user data
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('authToken', data.access_token || data.token);
-      localStorage.setItem('userData', JSON.stringify(data.user || { email }));
-    }
-
-    return data;
   }
 
   async register(userData) {
-    const response = await fetch(`${this.baseURL}/auth/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(userData),
-    });
+    try {
+      const response = await fetch(`${this.baseURL}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData),
+      });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || 'Registration failed');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Registration failed');
+      }
+
+      const data = await response.json();
+
+      // Store token and user data
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('authToken', data.access_token || data.token);
+        localStorage.setItem('userData', JSON.stringify(data.user || { email: userData.email }));
+      }
+
+      return data;
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error('Network error during registration:', error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+      throw error;
     }
-
-    const data = await response.json();
-
-    // Store token and user data
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('authToken', data.access_token || data.token);
-      localStorage.setItem('userData', JSON.stringify(data.user || { email: userData.email }));
-    }
-
-    return data;
   }
 
   async logout() {
@@ -102,20 +123,34 @@ class ApiService {
 
   // Todo-related methods (matching backend endpoints)
   async getTodos() {
-    const response = await this.request('/todos', {
-      method: 'GET',
-    });
+    try {
+      const response = await this.request('/todos', {
+        method: 'GET',
+      });
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch todos');
+      if (!response.ok) {
+        throw new Error('Failed to fetch todos');
+      }
+
+      const todos = await response.json();
+      return todos;
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error('Network error when fetching todos:', error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+      throw error;
     }
-
-    return await response.json();
   }
 
+
   async createTodo(todoData) {
+  try {
     const response = await this.request('/todos', {
       method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify(todoData),
     });
 
@@ -124,31 +159,58 @@ class ApiService {
     }
 
     return await response.json();
+  } catch (error) {
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      console.error('Network error when creating todo:', error);
+      throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+    }
+    throw error;
+  }
+}
+
+
+  async updateTodo(todoId, todoData) {
+    try {
+      const response = await this.request(`/todos/${todoId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(todoData),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update todo');
+      }
+
+      return await response.json();
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error('Network error when updating todo:', error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+      throw error;
+    }
   }
 
-  async updateTodo(id, todoData) {
-    const response = await this.request(`/todos/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(todoData),
-    });
+  async deleteTodo(todoId) {
+    try {
+      const response = await this.request(`/todos/${todoId}`, {
+        method: 'DELETE',
+      });
 
-    if (!response.ok) {
-      throw new Error('Failed to update todo');
+      if (!response.ok) {
+        throw new Error('Failed to delete todo');
+      }
+
+      return await response.json();
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        console.error('Network error when deleting todo:', error);
+        throw new Error('Network error: Failed to connect to the server. Please check your connection and try again.');
+      }
+      throw error;
     }
-
-    return await response.json();
-  }
-
-  async deleteTodo(id) {
-    const response = await this.request(`/todos/${id}`, {
-      method: 'DELETE',
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to delete todo');
-    }
-
-    return await response.json();
   }
 }
 

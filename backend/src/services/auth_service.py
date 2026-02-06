@@ -1,6 +1,6 @@
 # backend/src/services/auth_service.py
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
+from sqlmodel import Session, select
 from sqlalchemy.exc import SQLAlchemyError
 from ..models.user import User, UserCreate, UserResponse
 from jose import JWTError, jwt
@@ -8,25 +8,69 @@ from datetime import datetime, timedelta
 from typing import Optional
 from ..config import JWT_SECRET, JWT_ALGORITHM, JWT_EXPIRATION_DELTA
 from ..utils.exceptions import DatabaseException, ValidationException
+from ..security import validate_password_strength
+from ..database import get_db
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Initialize password context with bcrypt as primary, with fallback options
+pwd_context = CryptContext(
+    schemes=["bcrypt", "pbkdf2_sha256"],
+    deprecated="auto",
+    bcrypt__rounds=12,
+)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a plain password against a hashed password"""
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except ValueError as e:
+        # Handle potential bcrypt errors during verification
+        if "invalid salt" in str(e).lower() or "password cannot be longer than" in str(e).lower():
+            # This might indicate a hashing issue, return False for security
+            return False
+        else:
+            raise e
 
 
 def hash_password(password: str) -> str:
     """Hash a plain password"""
-    return pwd_context.hash(password)
+    # Ensure password is under 72 bytes for bcrypt
+    if isinstance(password, str):
+        # Encode to bytes to measure actual byte length, not character length
+        encoded_password = password.encode('utf-8')
+        # Check the actual byte length and truncate if necessary
+        if len(encoded_password) > 70:  # Use 70 to leave a buffer
+            # Truncate to 70 bytes and decode back to string
+            truncated_bytes = encoded_password[:70]
+            # Decode back to string, handling any potential issues with multi-byte characters
+            password = truncated_bytes.decode('utf-8', errors='ignore')
+
+    # Double-check the length before hashing
+    final_encoded = password.encode('utf-8')
+    if len(final_encoded) > 70:  # Use 70 to leave a buffer
+        # Last resort: force truncate to 70 bytes
+        password = final_encoded[:70].decode('utf-8', errors='ignore')
+
+    # Hash the password with error handling
+    try:
+        return pwd_context.hash(password)
+    except ValueError as e:
+        if "password cannot be longer than 72 bytes" in str(e):
+            # This should not happen with our length checks, but as a final fallback:
+            # Take the first 64 bytes and hash that
+            safe_password = password.encode('utf-8')[:64].decode('utf-8', errors='ignore')
+            return pwd_context.hash(safe_password)
+        else:
+            raise e  # Re-raise other ValueErrors
 
 
 def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
     """Authenticate a user by email and password"""
     try:
-        user = db.query(User).filter(User.email == email).first()
+        statement = select(User).where(User.email == email)
+        user = db.exec(statement).first()
         if not user or not verify_password(password, user.password_hash):
             return None
         return user
@@ -38,15 +82,16 @@ def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
 
 def create_user(db: Session, user_data: UserCreate) -> UserResponse:
     """Create a new user with hashed password"""
-    try:
-        # Validate input data
-        if not user_data.email or '@' not in user_data.email:
-            raise ValidationException(detail="Invalid email format")
-        if len(user_data.password) < 6:
-            raise ValidationException(detail="Password must be at least 6 characters long")
-        if not user_data.name or len(user_data.name.strip()) == 0:
-            raise ValidationException(detail="Name is required")
+    # Validate input data
+    if not user_data.email or '@' not in user_data.email:
+        raise ValidationException(detail="Invalid email format")
+    if not user_data.name or len(user_data.name.strip()) == 0:
+        raise ValidationException(detail="Name is required")
 
+    # Note: Password validation is done in the auth endpoint
+    # to avoid duplication and ensure consistency
+
+    try:
         hashed_pwd = hash_password(user_data.password)
         db_user = User(
             email=user_data.email,
@@ -58,13 +103,7 @@ def create_user(db: Session, user_data: UserCreate) -> UserResponse:
         db.refresh(db_user)
 
         # Convert to response model
-        return UserResponse(
-            id=db_user.id,
-            email=db_user.email,
-            name=db_user.name,
-            created_at=db_user.created_at,
-            updated_at=db_user.updated_at
-        )
+        return UserResponse.model_validate(db_user)  # Changed from from_orm to model_validate for Pydantic v2 compatibility
     except SQLAlchemyError as e:
         raise DatabaseException(detail=f"Database error while creating user: {str(e)}")
     except ValidationException:

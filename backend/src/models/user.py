@@ -1,6 +1,6 @@
 # backend/src/models/user.py
 from pydantic import BaseModel
-from sqlmodel import SQLModel, Field, Relationship, String
+from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime
 import uuid
@@ -13,8 +13,7 @@ def generate_uuid():
 
 class UserBase(SQLModel):
     email: str = Field(unique=True, index=True)
-    name: str = Field(sa_column_kwargs={"type_": String(100)})
-    # name: str = Field(max_length=100)
+    name: str = Field(max_length=100)
 
 class User(UserBase, table=True):
     id: str = Field(default_factory=generate_uuid, primary_key=True)
@@ -39,8 +38,8 @@ class UserUpdate(SQLModel):
     email: Optional[str] = None
 
 class LoginRequest(BaseModel):
- email: str
- password: str
+    email: str
+    password: str
 
 
 # Alias for compatibility

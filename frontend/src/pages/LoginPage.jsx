@@ -4,13 +4,14 @@
 import React from 'react';
 import { LoginForm } from '../components/AuthComponents';
 import { useRouter } from 'next/navigation';
+import { setCurrentUser } from '../lib/auth';
 
 const LoginPage = () => {
   const router = useRouter();
 
   const handleLogin = (token) => {
     // Redirect to dashboard or home page after successful login
-    router.push('/');
+    router.push('/tasks');
   };
 
 

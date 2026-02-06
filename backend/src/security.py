@@ -25,10 +25,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
         response.headers["Content-Security-Policy"] = (
-    "default-src 'self' http://localhost:3001 http://127.0.0.1:3001; "
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:3001; "
-    "connect-src *; img-src * data:; style-src * 'unsafe-inline'"
-)
+            "default-src 'self' http://localhost:3001 http://127.0.0.1:3001; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:3001; "
+            "connect-src *; img-src * data:; style-src * 'unsafe-inline';"
+        )
 
         response.headers["Referrer-Policy"] = "no-referrer-when-downgrade"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
@@ -67,21 +67,21 @@ def validate_password_strength(password: str) -> tuple[bool, str]:
     Validates password strength based on security requirements
     Returns (is_valid, error_message)
     """
-    if len(password) < 8:
-        return False, "Password must be at least 8 characters long"
-    
+    if len(password) < 6:
+        return False, "Password must be at least 6 characters long"
+
     if not any(c.isupper() for c in password):
         return False, "Password must contain at least one uppercase letter"
-    
+
     if not any(c.islower() for c in password):
         return False, "Password must contain at least one lowercase letter"
-    
+
     if not any(c.isdigit() for c in password):
         return False, "Password must contain at least one digit"
-    
+
     if not any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in password):
         return False, "Password must contain at least one special character"
-    
+
     return True, ""
 
 # Sanitize user inputs

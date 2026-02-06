@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../providers/AuthProvider';
-import apiClient from '../../lib/api';
+import apiClient from '../../services/api';
 
 export default function SignupForm() {
   const [formData, setFormData] = useState({
@@ -30,17 +30,24 @@ export default function SignupForm() {
     setError('');
 
     try {
-      const response = await apiClient.post('/auth/signup', formData);
-      
-      if (response.data.success) {
-        // Log the user in automatically after signup
-        login(response.data.user, response.data.token);
+      // Prepare data without confirmPassword
+      const { confirmPassword, ...signupData } = formData;
+
+      const response = await apiService.register(signupData);
+
+      // The register method in apiClient already stores the token and user data
+      // Now we just need to update the auth context
+      const userData = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('userData')) : null;
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+
+      if (userData && token) {
+        login(userData, token);
         router.push('/todos'); // Redirect to todos page after successful signup
       } else {
-        setError(response.data.message || 'Signup failed');
+        setError('Signup failed - could not retrieve user data');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'An error occurred during signup');
+      setError(err.message || 'An error occurred during signup');
     } finally {
       setLoading(false);
     }

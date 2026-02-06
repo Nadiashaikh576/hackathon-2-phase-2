@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../providers/AuthProvider';
 import { Button } from './ui/Button';
-import apiClient from '../services/api';
+import apiService from '../services/api';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -36,7 +36,7 @@ export default function Navbar() {
             {user ? (
               <div className="flex items-center space-x-4">
                 <span className="text-gray-700">Hi, {user.name || user.email}</span>
-                <Button variant="outline" onClick={() => { apiClient.logout(); logout(); }}>Logout</Button>
+                <Button variant="outline" onClick={() => { apiService.logout(); logout(); }}>Logout</Button>
               </div>
             ) : (
               <div className="flex space-x-2">
@@ -81,7 +81,7 @@ export default function Navbar() {
                 </Link>
                 <div className="pl-3 pr-4 py-2">
                   <span className="text-gray-700">Hi, {user.name || user.email}</span>
-                  <Button variant="outline" onClick={() => { apiClient.logout(); logout(); }} className="mt-2 w-full">Logout</Button>
+                  <Button variant="outline" onClick={() => { apiService.logout(); logout(); }} className="mt-2 w-full">Logout</Button>
                 </div>
               </>
             ) : (

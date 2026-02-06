@@ -3,11 +3,12 @@
 
 import React from 'react';
 import { TaskList, TaskForm } from '../components/TaskComponents';
-import { getUserIdFromToken } from '../lib/auth';
+import { getCurrentUser } from '../lib/auth';
 
 const TasksPage = () => {
-  // Get the user ID from the stored token
-  const userId = getUserIdFromToken();
+  // Get the user from the stored token
+  const userData = getCurrentUser();
+  const userId = userData?.id;
 
   if (!userId) {
     return (
@@ -18,8 +19,8 @@ const TasksPage = () => {
             <p className="mt-2 text-gray-600">
               Please log in to access your tasks.
             </p>
-            <a 
-              href="/login" 
+            <a
+              href="/login"
               className="mt-4 inline-block bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded"
             >
               Go to Login
@@ -37,10 +38,10 @@ const TasksPage = () => {
           <h1 className="text-3xl font-bold text-gray-900">My Tasks</h1>
           <p className="mt-2 text-gray-600">Manage your tasks securely</p>
         </div>
-        
+
         <div className="bg-white shadow rounded-lg p-6">
-          <TaskForm userId={parseInt(userId)} />
-          <TaskList userId={parseInt(userId)} />
+          <TaskForm userId={userId} />
+          <TaskList userId={userId} />
         </div>
       </div>
     </div>

@@ -1,4 +1,3 @@
-# backend/src/services/todo_service.py
 from sqlmodel import Session, select
 from ..models.todo import Todo, TodoCreate, TodoUpdate
 from typing import List, Optional
@@ -8,8 +7,9 @@ def create_todo(*, session: Session, todo_in: TodoCreate, user_id: str) -> Todo:
     """
     Create a new todo item for a user
     """
-    todo = Todo.model_validate(todo_in)
-    todo.user_id = user_id
+    todo_dict = todo_in.model_dump()  # Changed from dict() to model_dump() for Pydantic v2 compatibility
+    todo_dict['user_id'] = user_id
+    todo = Todo(**todo_dict)
     session.add(todo)
     session.commit()
     session.refresh(todo)
@@ -42,7 +42,7 @@ def update_todo(*, session: Session, todo_id: str, user_id: str, todo_in: TodoUp
     if not todo:
         return None
 
-    update_data = todo_in.model_dump(exclude_unset=True)
+    update_data = todo_in.model_dump(exclude_unset=True)  # Changed from dict() to model_dump() for Pydantic v2 compatibility
     for field, value in update_data.items():
         setattr(todo, field, value)
 

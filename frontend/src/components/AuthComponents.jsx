@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import apiService from '../services/api';
 
 // Login Component
 export const LoginForm = ({ onLogin }) => {
@@ -11,29 +12,14 @@ export const LoginForm = ({ onLogin }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
+      const data = await apiService.login(email, password);
 
-      const data = await response.json();
-
-      if (response.ok) {
-        // Store the token in localStorage or sessionStorage
-        localStorage.setItem('authToken', data.token);
-        
-        // Call the onLogin callback to update the app state
-        onLogin(data.token);
-      } else {
-        setError(data.detail || 'Login failed');
-      }
+      // Call the onLogin callback to update the app state
+      onLogin(data.access_token || data.token);
     } catch (err) {
-      setError('An error occurred during login');
+      setError(err.message || 'An error occurred during login');
     }
   };
 
@@ -89,34 +75,20 @@ export const RegisterForm = ({ onRegister }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ name, email, password }),
-      });
+      const userData = { name, email, password };
+      const data = await apiService.register(userData);
 
-      const data = await response.json();
-
-      if (response.ok) {
-        // Store the token in localStorage or sessionStorage
-        localStorage.setItem('authToken', data.token);
-        
-        // Call the onRegister callback to update the app state
-        onRegister(data.token);
-      } else {
-        setError(data.detail || 'Registration failed');
-      }
+      // Call the onRegister callback to update the app state
+      onRegister(data.access_token || data.token);
     } catch (err) {
-      setError('An error occurred during registration');
+      setError(err.message || 'An error occurred during registration');
     }
   };
 

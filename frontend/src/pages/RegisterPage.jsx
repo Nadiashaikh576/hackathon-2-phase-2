@@ -10,7 +10,7 @@ const RegisterPage = () => {
 
   const handleRegister = (token) => {
     // Redirect to dashboard or home page after successful registration
-    router.push('/');
+    router.push('/tasks');
   };
 
   return (

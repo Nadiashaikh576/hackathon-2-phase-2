@@ -92,56 +92,58 @@ class DatabaseException(TodoAppException):
         super().__init__(detail=detail, status_code=status_code)
 
 
+from fastapi.responses import JSONResponse
+
 # Exception handlers for FastAPI
 def register_exception_handlers(app):
     """
     Register custom exception handlers with the FastAPI app
     """
-    
+
     @app.exception_handler(TodoAppException)
     async def handle_todo_app_exception(request, exc: TodoAppException):
         logger.error(f"TodoAppException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
-    
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
+
     @app.exception_handler(AuthException)
     async def handle_auth_exception(request, exc: AuthException):
         logger.warning(f"AuthException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
-    
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
+
     @app.exception_handler(ValidationException)
     async def handle_validation_exception(request, exc: ValidationException):
         logger.warning(f"ValidationException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
-    
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
+
     @app.exception_handler(ResourceNotFoundException)
     async def handle_resource_not_found_exception(request, exc: ResourceNotFoundException):
         logger.info(f"ResourceNotFoundException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
-    
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
+
     @app.exception_handler(PermissionDeniedException)
     async def handle_permission_denied_exception(request, exc: PermissionDeniedException):
         logger.warning(f"PermissionDeniedException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
-    
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
+
     @app.exception_handler(DatabaseException)
     async def handle_database_exception(request, exc: DatabaseException):
         logger.error(f"DatabaseException at {request.url.path}: {exc.detail}")
-        return {
-            "status_code": exc.status_code,
-            "detail": exc.detail
-        }
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail}
+        )
