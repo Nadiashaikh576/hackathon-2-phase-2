@@ -44,7 +44,8 @@ def add_cors_middleware(app: FastAPI):
             "http://localhost:5173",      # Vite default port
             "http://127.0.0.1:3000",
             "http://127.0.0.1:3001",
-            "http://127.0.0.1:5173",],  # In production, replace with specific origins
+            "http://127.0.0.1:5173",
+            "https://frontend-umber-nu-e5jd988nc2.vercel.app/"],  # In production, replace with specific origins
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
